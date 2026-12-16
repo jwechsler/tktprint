@@ -92,6 +92,14 @@ TKTPrint is a Rails 6.1 API-only application that receives JSON order data and p
   can't be joined to non-ASCII UTF-8 text.
 - The theater logo is stored in slot 1 (`<ID1>`) at boot and recalled as `<LD1>`.
 
+**Ticket credit lines:**
+- The Boca never wraps text, so `CreditLines` (`app/models/credit_lines.rb`) wraps credits to the
+  title box before printing: each credit (`credit_1`, `credit_2`, and line breaks inside either)
+  keeps its own line, a wide one continues on the next, and at most `MAX_LINES` (3) print, fewer
+  when the box has no room left. Every credit line is 6pt.
+- Widths come from `VerdanaMetrics` and `config/font_metrics/verdana.yml` (Verdana Regular advance
+  widths for code page 1252); the font files themselves are still never committed.
+
 **Key Implementation Details:**
 - All text inputs sanitized (HTML tags stripped) via `strip_tags` concern
 - Duplicate printing prevented via status tracking and job deduplication

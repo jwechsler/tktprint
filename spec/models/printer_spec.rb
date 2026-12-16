@@ -123,6 +123,37 @@ RSpec.describe Printer do
     end
   end
 
+  describe 'ticket credits' do
+    def ticket_fgl(order)
+      order.id = 7
+      printer.print_ticket(Ticket.new(order: order, seat: 'A1', ticket_class: 'GA'))
+      printer.instance_variable_get(:@buffer)
+    end
+
+    it 'prints each credit at 6pt on its own line' do
+      order = FactoryBot.build(:order, title: 'Dead Outlaw', credit_2: 'Book by Itamar Moses',
+                                       credit_1: 'Music and Lyrics by David Yazbek and Erik Della Penna')
+      fgl = ticket_fgl(order)
+      expect(fgl).to include('<RC301,145><RTF3,6><CTR800>~Music and Lyrics by David Yazbek and Erik Della Penna~',
+                             '<RC347,145><RTF3,6><CTR800>~Book by Itamar Moses~')
+    end
+
+    it 'wraps a credit too wide for the title box and stacks the lines' do
+      order = FactoryBot.build(:order, title: 'Dead Outlaw', credit_2: 'Book by Itamar Moses',
+                                       credit_1: 'Music and Lyrics by David Yazbek, Erik Della Penna and a Very Long List of Other Writers')
+      fgl = ticket_fgl(order)
+      expect(fgl).to include('<RTF3,6><CTR800>~Music and Lyrics by David Yazbek, Erik Della Penna and a~',
+                             '<RTF3,6><CTR800>~Very Long List of Other Writers~',
+                             '<RTF3,6><CTR800>~Book by Itamar Moses~')
+    end
+
+    it 'names the presenter without "presents"' do
+      fgl = ticket_fgl(FactoryBot.build(:order, theater: 'Theater Wit'))
+      expect(fgl).to include('<RTF5,8><CTR800>~Theater Wit~')
+      expect(fgl).not_to include('presents')
+    end
+  end
+
   describe 'accented text' do
     let(:order) do
       FactoryBot.build(:order, first_name: 'José', last_name: 'Muñoz', title: 'Café Müller',
@@ -156,7 +187,7 @@ RSpec.describe Printer do
       printer.print_ticket(ticket)
       sent = printer.instance_variable_get(:@buffer)
       expect(sent).to include(cp1252('Café Müller'), cp1252('Françoise Sagan'), cp1252('Zoë Ruíz'),
-                              cp1252('Théâtre Wit presents'), cp1252('Señor 1'), 'CAFE1026 GEN', 'AEO1')
+                              cp1252('~Théâtre Wit~'), cp1252('Señor 1'), 'CAFE1026 GEN', 'AEO1')
       expect(sent).not_to include('Ã'.b)
     end
 
