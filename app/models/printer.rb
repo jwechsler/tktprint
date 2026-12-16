@@ -267,6 +267,11 @@ class Printer
     Fgl::printer_bytes(fgl) + flag_icons_fgl(order) + Fgl::print_buffer
   end
 
+  # Rows of the title box (400 tall) that the presenter, title and credit lines may fill
+  TITLE_BOX_TEXT_HEIGHT = 350
+  # Dots kept clear between a credit line and each side of the title box
+  CREDIT_SIDE_MARGIN = 20
+
   def print_ticket(ticket)
     # setup venue
     venue = ticket.order.venue
@@ -294,7 +299,7 @@ class Printer
 
     # Fill it with title data
 
-    theater = ticket.order.theater + " presents"
+    theater = ticket.order.theater
 
     title_words = ticket.order.title.split
     title = ''
@@ -321,10 +326,11 @@ class Printer
     total_height = 56 + 86
     total_height += 86 unless title2.blank?
     total_height += 10
-    total_height += 56 unless ticket.order.credit_1.blank?
-    total_height += 56 unless ticket.order.credit_2.blank?
+    credit_lines = CreditLines.for(ticket.order, max_width: box_width - 2 * CREDIT_SIDE_MARGIN,
+                                                 max_height: TITLE_BOX_TEXT_HEIGHT - total_height)
+    total_height += credit_lines.sum(&:height)
 
-    current_height = 96 + ((350-total_height)/2)
+    current_height = 96 + ((TITLE_BOX_TEXT_HEIGHT-total_height)/2)
 
     fgl << Fgl::at(current_height, 145) + Fgl::font_size(Fgl::VERDANA_ITALIC, 8) + Fgl::centered_text(theater, box_width)
     current_height += 56
@@ -336,14 +342,9 @@ class Printer
     end
     current_height += 10
 
-    unless ticket.order.credit_1.blank?
-      fgl << Fgl::at(current_height, 145) + Fgl::font_size(Fgl::VERDANA, 8) + Fgl::centered_text(ticket.order.credit_1, box_width)
-      current_height += 56
-    end
-
-    unless ticket.order.credit_2.blank?
-      fgl << Fgl::at(current_height, 145) + Fgl::font_size(Fgl::VERDANA, 6) + Fgl::centered_text(ticket.order.credit_2, box_width)
-      current_height += 46
+    credit_lines.each do |line|
+      fgl << Fgl::at(current_height, 145) + Fgl::font_size(Fgl::VERDANA, line.point_size) + Fgl::centered_text(line.text, box_width)
+      current_height += line.height
     end
 
     # print standard copy
