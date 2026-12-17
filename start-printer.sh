@@ -124,6 +124,7 @@ SECRET_KEY_BASE=${SECRET_KEY_BASE:-$(openssl rand -hex 64)}
 BOCA_FONT_DIR=${BOCA_FONT_DIR:-$(grep -s '^BOCA_FONT_DIR=' .env | cut -d= -f2-)}
 FGL_PDF_REF=${FGL_PDF_REF:-$(grep -s '^FGL_PDF_REF=' .env | cut -d= -f2-)}
 TKTPRINT_HOSTS=${TKTPRINT_HOSTS:-$(grep -s '^TKTPRINT_HOSTS=' .env | cut -d= -f2-)}
+TKTPRINT_BIND=${TKTPRINT_BIND:-$(grep -s '^TKTPRINT_BIND=' .env | cut -d= -f2-)}
 
 # Create .env file for docker-compose to read
 cat > .env << EOF
@@ -135,6 +136,7 @@ EOF
 [ -n "$BOCA_FONT_DIR" ] && echo "BOCA_FONT_DIR=$BOCA_FONT_DIR" >> .env
 [ -n "$FGL_PDF_REF" ] && echo "FGL_PDF_REF=$FGL_PDF_REF" >> .env
 [ -n "$TKTPRINT_HOSTS" ] && echo "TKTPRINT_HOSTS=$TKTPRINT_HOSTS" >> .env
+[ -n "$TKTPRINT_BIND" ] && echo "TKTPRINT_BIND=$TKTPRINT_BIND" >> .env
 
 # Stop any running tktprint services (including orphaned containers)
 echo "Stopping existing tktprint services..."

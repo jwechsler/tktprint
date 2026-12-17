@@ -62,6 +62,29 @@ Set `TKTPRINT_HOSTS` to the comma-separated hostnames and IPs the server answers
 `Host`. Leave it unset to accept every host. Under Docker, put it in `.env`; the
 compose files pass it to the web container and `start-printer.sh` keeps it across runs.
 
+### HTTPS
+
+The web server speaks plain HTTP, and every request carries the Basic Auth password, so
+put HTTPS in front of it before stagemgr reaches it over any network you do not control.
+With [Tailscale](https://tailscale.com) on this machine and on the stagemgr server, no
+router configuration is needed:
+
+1. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates. Machine names
+   appear in public certificate logs.
+2. On this machine, have `tailscale serve` proxy HTTPS to port 3000 and keep doing so
+   across reboots (`tailscale serve --help` gives the syntax for your version). The server
+   is then `https://<machine>.<tailnet>.ts.net`.
+3. Add that name to `TKTPRINT_HOSTS` in `.env`.
+4. Set `TKTPRINT_BIND=127.0.0.1` in `.env`, so port 3000 is published only to this
+   machine and the proxy is the only way in. Unset, the port answers on every interface.
+5. Restart with `./start-printer.sh` (or `docker compose up -d`; a plain restart keeps the
+   old environment).
+6. From the stagemgr server, `curl -i https://<machine>.<tailnet>.ts.net/orders.json`
+   should answer 401 with a valid certificate. Point stagemgr's `config/ticket_print.yml`
+   at the `https://` URL.
+7. If the password was ever sent over plain HTTP, change it in `config/authorization.yml`
+   and in stagemgr's service URL, then close any router port forward to this machine.
+
 ## Docker and the virtual printer
 
 `./start-printer.sh` starts the web server and worker in Docker. When `config/printer.yml`
