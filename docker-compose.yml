@@ -16,7 +16,10 @@ services:
       - bundle_cache:/usr/local/bundle
       - db_ready:/tmp
     ports:
-      - "3000:3000"
+      # TKTPRINT_BIND (in .env) is the host address the port is published on.
+      # 127.0.0.1 leaves an HTTPS proxy on this machine (tailscale serve) as the
+      # only way in; the default answers on every interface.
+      - "${TKTPRINT_BIND:-0.0.0.0}:3000:3000"
     environment:
       - RAILS_ENV=${RAILS_ENV:-development}
       # Local time for logs and tracking codes. Don't mount /etc/localtime: the image's
