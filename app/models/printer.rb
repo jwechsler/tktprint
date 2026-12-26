@@ -280,7 +280,7 @@ class Printer
     fgl = Fgl::horizontal_rule(10, 5) + Fgl::at(550, 20) + Fgl::rotate_left + Fgl::font_size(Fgl::VERDANA_BOLD, 16) + Fgl::centered_text(venue, 530) + Fgl::horizontal_rule(120, 5)
     # Put the show date at the top
 
-    date_str = ticket.order.performance_date.strftime('%A %B %e, %G') + ' ' + ticket.order.performance_time.strftime('%l:%M %p').strip
+    date_str = ticket.order.performance_date.strftime('%A %B %e, %Y') + ' ' + ticket.order.performance_time.strftime('%l:%M %p').strip
     #date_str = "1234567890123456789012345678901234567890"
     date_str = date_str[0..36] if date_str.length > 37
     margin = (37-date_str.length) / 2.0
@@ -358,7 +358,7 @@ class Printer
     # print tracking code
 
     # The tracking lines are in resident OCR fonts, so their customer text is ASCII
-    ticket_track = Fgl::resident_text(ticket.order.patron_code) + DateTime.now.strftime('%g%m%d %H%M%S ') + ('%08d' % ticket.order.id.to_s) + Fgl::ticket_count
+    ticket_track = Fgl::resident_text(ticket.order.patron_code) + DateTime.now.strftime('%y%m%d %H%M%S ') + ('%08d' % ticket.order.id.to_s) + Fgl::ticket_count
     fgl << Fgl::at(520, 980) + Fgl::font_size(Fgl::OCRB) + Fgl::resident_text("#{ticket.order.performance_code} #{ticket.ticket_class}")
     fgl << Fgl::at(555, 980) + Fgl::font_size(Fgl::OCRA) + ticket.order.remote_id.to_s + ':' + ticket_track
 
