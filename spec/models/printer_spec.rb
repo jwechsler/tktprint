@@ -123,6 +123,34 @@ RSpec.describe Printer do
     end
   end
 
+  describe 'ticket year' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    def ticket_fgl(date)
+      order = FactoryBot.build(:order, id: 7, performance_date: Date.parse(date), patron_code: 'P1')
+      printer.print_ticket(Ticket.new(order: order, seat: 'A1', ticket_class: 'GA'))
+      printer.instance_variable_get(:@buffer)
+    end
+
+    # The first and last days of a year can belong to a week of the neighboring year
+    {
+      '2027-01-01' => 'Friday January  1, 2027',
+      '2027-01-03' => 'Sunday January  3, 2027',
+      '2027-01-04' => 'Monday January  4, 2027',
+      '2024-12-31' => 'Tuesday December 31, 2024'
+    }.each do |date, printed|
+      it "prints #{date} as #{printed.squeeze(' ').inspect}" do
+        expect(ticket_fgl(date)).to include(printed)
+      end
+    end
+
+    it 'stamps the tracking line with the calendar year of the print date' do
+      travel_to(Time.utc(2027, 1, 2, 18)) do
+        expect(ticket_fgl('2027-01-02')).to include('P1270102 ')
+      end
+    end
+  end
+
   describe 'ticket credits' do
     def ticket_fgl(order)
       order.id = 7
