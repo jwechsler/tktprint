@@ -1,5 +1,5 @@
-# Use Ruby 3.2.2 on ARM-compatible base image (similar to Raspberry Pi)
-FROM ruby:3.2.2-slim-bookworm
+# Use Ruby 3.2.11 on ARM-compatible base image (similar to Raspberry Pi)
+FROM ruby:3.2.11-slim-bookworm
 
 # Install dependencies
 RUN apt-get update -qq && apt-get install -y \
@@ -14,10 +14,13 @@ RUN apt-get update -qq && apt-get install -y \
 # Set working directory
 WORKDIR /app
 
+# Gem groups to leave out; the compose "test" service builds with the test gems
+ARG BUNDLE_WITHOUT="development test"
+
 # Copy Gemfile and install gems
 COPY Gemfile Gemfile.lock ./
 RUN bundle config set --local deployment 'false' && \
-    bundle config set --local without 'development test' && \
+    bundle config set --local without "$BUNDLE_WITHOUT" && \
     bundle install --jobs 4 --retry 3
 
 # Copy application code (this will be overridden by volume mount in development)

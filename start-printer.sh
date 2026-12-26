@@ -98,11 +98,8 @@ printer_address() {
     done
 }
 
-if [ ! -f "$PRINTER_CONFIG_FILE" ]; then
-    echo "No $PRINTER_CONFIG_FILE yet: creating it from config/printer.yml.example."
-    echo "Edit it to set this machine's printer (development prints PDFs by default)."
-    cp config/printer.yml.example "$PRINTER_CONFIG_FILE"
-fi
+# Create missing config files (printer.yml, authorization.yml)
+./docker/init.sh || exit 1
 
 PRINTER_ADDRESS=$(printer_address)
 if [ -z "$PRINTER_ADDRESS" ]; then
@@ -120,13 +117,16 @@ echo ""
 SECRET_KEY_BASE=$(grep -s '^SECRET_KEY_BASE=' .env | cut -d= -f2-)
 SECRET_KEY_BASE=${SECRET_KEY_BASE:-$(openssl rand -hex 64)}
 
-# Keep virtual printer settings and the allowed-hosts list across runs unless set in the shell
+# Keep virtual printer settings, the allowed-hosts list and the time zone across runs unless set in the shell
 BOCA_FONT_DIR=${BOCA_FONT_DIR:-$(grep -s '^BOCA_FONT_DIR=' .env | cut -d= -f2-)}
 FGL_PDF_REF=${FGL_PDF_REF:-$(grep -s '^FGL_PDF_REF=' .env | cut -d= -f2-)}
 TKTPRINT_HOSTS=${TKTPRINT_HOSTS:-$(grep -s '^TKTPRINT_HOSTS=' .env | cut -d= -f2-)}
 TKTPRINT_BIND=${TKTPRINT_BIND:-$(grep -s '^TKTPRINT_BIND=' .env | cut -d= -f2-)}
+TZ=${TZ:-$(grep -s '^TZ=' .env | cut -d= -f2-)}
 
-# Create .env file for docker-compose to read
+# Create .env file for docker compose to read. It holds SECRET_KEY_BASE: owner only
+touch .env
+chmod 600 .env
 cat > .env << EOF
 RAILS_ENV=$RAILS_ENV
 SECRET_KEY_BASE=$SECRET_KEY_BASE
@@ -137,6 +137,7 @@ EOF
 [ -n "$FGL_PDF_REF" ] && echo "FGL_PDF_REF=$FGL_PDF_REF" >> .env
 [ -n "$TKTPRINT_HOSTS" ] && echo "TKTPRINT_HOSTS=$TKTPRINT_HOSTS" >> .env
 [ -n "$TKTPRINT_BIND" ] && echo "TKTPRINT_BIND=$TKTPRINT_BIND" >> .env
+[ -n "$TZ" ] && echo "TZ=$TZ" >> .env
 
 # Stop any running tktprint services (including orphaned containers)
 echo "Stopping existing tktprint services..."
@@ -159,23 +160,22 @@ else
     echo "Starting services for the printer at $PRINTER_ADDRESS (no virtual printer)..."
 fi
 
-# Temporarily rename override file if in production mode
-OVERRIDE_RENAMED=false
-if [ "$RAILS_ENV" = "production" ] && [ -f "docker-compose.override.yml" ]; then
-    echo "Temporarily disabling docker-compose.override.yml for production..."
-    mv docker-compose.override.yml docker-compose.override.yml.disabled
-    OVERRIDE_RENAMED=true
+# The development overrides don't apply in production
+COMPOSE_FILE=docker-compose.yml
+if [ "$RAILS_ENV" != "production" ]; then
+    COMPOSE_FILE=$COMPOSE_FILE:docker-compose.override.yml
 fi
+# Join stagemgr's Docker network when stagemgr runs in Docker on this machine
+if docker network inspect site_default &> /dev/null; then
+    echo "Joining stagemgr's network (site_default)..."
+    COMPOSE_FILE=$COMPOSE_FILE:docker-compose.site.yml
+fi
+export COMPOSE_FILE
 
 if [ "$DETACHED" = true ]; then
     echo "Starting tktprint services in background..."
     docker compose up -d --build
     UP_STATUS=$?
-
-    # Restore override file if it was renamed
-    if [ "$OVERRIDE_RENAMED" = true ]; then
-        mv docker-compose.override.yml.disabled docker-compose.override.yml
-    fi
 
     if [ $UP_STATUS -ne 0 ]; then
         echo ""
@@ -207,9 +207,4 @@ if [ "$DETACHED" = true ]; then
 else
     echo "Starting tktprint services in foreground (Ctrl+C to stop)..."
     docker compose up --build
-
-    # Restore override file if it was renamed
-    if [ "$OVERRIDE_RENAMED" = true ]; then
-        mv docker-compose.override.yml.disabled docker-compose.override.yml
-    fi
 fi

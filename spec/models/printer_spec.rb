@@ -182,6 +182,28 @@ RSpec.describe Printer do
     end
   end
 
+  describe 'contact lines' do
+    def ticket_fgl
+      printer.print_ticket(Ticket.new(order: FactoryBot.build(:order).tap { |o| o.id = 7 }, seat: 'A1', ticket_class: 'GA'))
+      printer.instance_variable_get(:@buffer)
+    end
+
+    it 'prints the lines from printer.yml under the logo' do
+      $PRINTER[0]['contact_lines'] = ['123 Example St', 'www.example.org', '555-0100']
+      expect(ticket_fgl).to include('<RTF3,6><RC390,990>123 Example St<RC414,990>www.example.org<RC442,990>555-0100')
+    end
+
+    it 'drops lines past the third' do
+      $PRINTER[0]['contact_lines'] = %w[one two three four]
+      expect(ticket_fgl).to include('three')
+      expect(ticket_fgl).not_to include('four')
+    end
+
+    it 'prints nothing there when none are set' do
+      expect(ticket_fgl).not_to match(/<RC\d+,990>/)
+    end
+  end
+
   describe 'accented text' do
     let(:order) do
       FactoryBot.build(:order, first_name: 'José', last_name: 'Muñoz', title: 'Café Müller',

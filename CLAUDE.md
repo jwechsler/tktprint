@@ -24,6 +24,7 @@ bundle exec bin/delayed_job start
 - Status check: `ps aux | grep delayed_job`
 
 **Testing:**
+- `bundle exec rspec`, or `./bin/docker-startup test [rspec arguments]` in Docker.
 - Specs set `$PRINTER` to `localhost` (see `spec/rails_helper.rb`), so nothing is sent to a printer.
 
 **Printer per machine (`config/printer.yml`):**
@@ -72,8 +73,7 @@ TKTPrint is a Rails 6.1 API-only application that receives JSON order data and p
      `address: "localhost"` skips printing; `"boca_printer"` prints PDFs.
 
 3. **Authentication System:**
-   - HTTP Basic Auth required for all endpoints
-   - Token endpoint: `GET /token` returns auth token
+   - HTTP Basic Auth required for all endpoints except `GET /up` (the Docker health check)
    - Credentials stored in `config/authorization.yml`
 
 **Required Configuration Files:**
@@ -112,5 +112,7 @@ TKTPrint is a Rails 6.1 API-only application that receives JSON order data and p
 **Key Implementation Details:**
 - All text inputs sanitized (HTML tags stripped) via `strip_tags` concern
 - Duplicate printing prevented via status tracking and job deduplication
-- Printer initialization script at `script/initialize_printer` uploads logo
+- `config/initializers/printer_logo_loader.rb` uploads the logo at boot
+- House facts printed on tickets (address, website, phone) are `contact_lines` in
+  `config/printer.yml`; never hardcode a theater's details in `app/`
 - SQLite3 database with schema at `db/schema.rb`

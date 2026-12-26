@@ -29,7 +29,8 @@ Rails.application.routes.draw do
     end
   end
 
-  get :token, controller: 'application'
+  get 'up', to: 'health#show'
+
   # Example of regular route:
   #   get 'products/:id' => 'catalog#view'
 

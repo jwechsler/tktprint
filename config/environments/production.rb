@@ -78,9 +78,11 @@ Rails.application.configure do
   config.active_record.dump_schema_after_migration = false
 
   # Host authorization: TKTPRINT_HOSTS is a comma-separated list of the hostnames and
-  # IPs this server answers to (set in .env; docker-compose passes it through). When it
+  # IPs this server answers to (set in .env; docker compose passes it through). When it
   # is unset, Rails' default applies and every Host header is accepted.
   allowed_hosts = ENV.fetch("TKTPRINT_HOSTS", "").split(",").map(&:strip).reject(&:empty?)
   config.hosts.concat(allowed_hosts)
+  # The health check asks for localhost, whatever the list says
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 
 end
