@@ -272,6 +272,19 @@ class Printer
   # Dots kept clear between a credit line and each side of the title box
   CREDIT_SIDE_MARGIN = 20
 
+  # Rows for the theater's contact lines, printed small under the logo
+  CONTACT_LINE_ROWS = [390, 414, 442].freeze
+
+  # The theater's address, website and phone from contact_lines in config/printer.yml,
+  # or nothing when it isn't set. Lines past the third have no room and are dropped.
+  def contact_lines_fgl(column)
+    lines = Array($PRINTER[0]['contact_lines']).first(CONTACT_LINE_ROWS.size)
+    return '' if lines.empty?
+
+    Fgl::font_size(Fgl::VERDANA, 6) +
+      lines.zip(CONTACT_LINE_ROWS).map { |line, row| Fgl::at(row, column) + line.to_s }.join
+  end
+
   def print_ticket(ticket)
     # setup venue
     venue = ticket.order.venue
@@ -351,9 +364,7 @@ class Printer
     seat_text = ticket.seat.blank? ? "GENERAL ADMISSION - ADMIT ONE" : "RESERVED SEATING: #{ticket.seat}"
     fgl << Fgl::at(500, 140) + Fgl::font_size(Fgl::VERDANA_BOLD_ITALIC, 9) + Fgl::centered_text(seat_text, box_width)
     fgl << Fgl::at(555, 220) + Fgl::font_size(Fgl::FONT1) + Fgl::scale(2, 2) + "All sales final. No refunds or exchanges" + Fgl::scale(1, 1)
-    fgl << Fgl::at(390, 190+box_width) + Fgl::font_size(Fgl::VERDANA, 6) << "1229 W Belmont"
-    fgl << Fgl::at(414, 190+box_width) + "www.theaterwit.org"
-    fgl << Fgl::at(442, 190+box_width) + "773-975-8150"
+    fgl << contact_lines_fgl(190 + box_width)
     fgl << Fgl::print_stored_image(90, 185 + box_width, 1)
     # print tracking code
 

@@ -5,11 +5,15 @@
 #   which renders tickets to PDFs in tmp/printed_tickets/
 # - the box office machine points every section at the real Boca, so it prints real
 #   tickets whatever RAILS_ENV it runs
+#
+# contact_lines (optional): up to three short lines printed small under the logo on every
+# ticket, such as the theater's street address, website and phone. Leave it out to print none.
 development:
   ticket_printer_1:
     address: "boca_printer"
     port: 9100
     logo: "public/logo.bmp.example"
+    contact_lines: ["123 Example St", "www.example.org", "555-555-0100"]
 
 # Specs force localhost (spec/rails_helper.rb): nothing is sent
 test:
@@ -22,3 +26,4 @@ production:
     address: "192.168.1.100"  # the real Boca's IP
     port: 9100
     logo: "public/logo.bmp"
+    contact_lines: ["123 Example St", "www.example.org", "555-555-0100"]
