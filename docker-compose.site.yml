@@ -1,0 +1,17 @@
+# Joins web and worker to stagemgr's Docker network, so a stagemgr running in Docker on the
+# same machine reaches this app as http://tktprint_web:3000. start-printer.sh adds this
+# file when that network exists; without it, tktprint runs on its own.
+services:
+  web:
+    networks:
+      - tktprint_network
+      - site_default
+
+  worker:
+    networks:
+      - tktprint_network
+      - site_default
+
+networks:
+  site_default:
+    external: true
