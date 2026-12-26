@@ -123,6 +123,11 @@ bundle exec rspec
 
 Specs force the printer address to `localhost`, so nothing is ever sent to a printer.
 
+## Releases
+
+Pull requests target the newest `release/YYYY-MM<letter>` branch, not `master`. See
+[doc/releases.md](doc/releases.md).
+
 ## License
 
 GPL-3.0. See `LICENSE`.
