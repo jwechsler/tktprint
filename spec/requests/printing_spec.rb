@@ -161,8 +161,21 @@ RSpec.describe 'Printing for stagemgr', type: :request do
       expect(Order.find_by(last_name: 'Dated')).to be_printed
     end
 
+    it 'does not print the tickets of an order that failed partway through along with the next one' do
+      open_batch('BULK_1')
+      id = send_order(batch_sequence: 1, last_name: 'Failed')['id']
+      LineItem.where(order_id: id).update_all(description: nil) # the tickets build, the receipt does not
+      send_order(batch_sequence: 2, last_name: 'Next')
+      close_batch('BULK_1')
+
+      expect(Order.find(id)).to be_print_error
+      expect(boca.next_job).to be_empty # the failed order's connection
+      text = printed_text(boca.next_job)
+      expect(text).to include('NEXT, JANE')
+      expect(text).not_to include(/FAILED/)
+    end
+
     it 'does not print a failed order again along with the next one' do
-      pending 'Printer keeps its buffer when a write fails, and the batch reuses the printer'
       sent = []
       connections = 0
       allow(TCPSocket).to receive(:open) do |*, &block|
