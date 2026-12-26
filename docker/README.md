@@ -32,7 +32,8 @@ The Docker environment consists of:
 
 ## Configuration
 
-- `config/authorization.yml` - API authentication credentials (created by `docker/init.sh` if missing)
+- `config/authorization.yml` - API authentication credentials. `docker/init.sh` creates it if missing,
+  with a random production password that it prints once
 - `config/printer.yml` - This machine's printer, keyed by `RAILS_ENV` (gitignored; created from
   `config/printer.yml.example` on first run). A development machine sends `development` to
   `boca_printer`; the box office machine points every section at the real Boca.
@@ -49,22 +50,41 @@ See "Virtual Boca printer" in `CLAUDE.md` for the knobs (debug grid, annotations
 
 For production on Raspberry Pi:
 
-1. Build production image:
+1. Build the production image:
    ```bash
    docker build -t tktprint:production .
    ```
 
-2. Create production config files with real printer IP
-
-3. Run with production compose file:
+2. Create the config files, and note the production password it prints:
    ```bash
-   docker-compose -f docker-compose.prod.yml up -d
+   ./docker/init.sh
+   ```
+   Then set the printer's IP and `contact_lines` in the `production` section of
+   `config/printer.yml`. The containers don't start while either file is missing.
+
+3. Create `.env`, unless `start-printer.sh` already has. `HOST_UID` and `HOST_GID` make the
+   containers run as you, so SQLite can write `db/` and `log/`:
+   ```bash
+   (umask 077 && cat > .env) <<EOF
+   SECRET_KEY_BASE=$(openssl rand -hex 64)
+   HOST_UID=$(id -u)
+   HOST_GID=$(id -g)
+   EOF
+   ```
+   `TKTPRINT_HOSTS` and `TZ` go here too; see the main README.
+
+4. Start it. The web container creates or migrates the database, then the worker starts:
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d
+   docker compose -f docker-compose.prod.yml ps   # web should say "healthy"
    ```
 
 ## Troubleshooting
 
 - **Services not starting**: Check logs with `./bin/docker-startup logs`
-- **Database errors**: Run `docker-compose exec web bundle exec rails db:migrate`
-- **Permission errors**: Ensure files are owned by user ID 1000 (default appuser)
+- **Database errors**: Run `docker compose exec web bundle exec rails db:migrate`
+- **Permission errors**: With `docker-compose.prod.yml`, `HOST_UID` and `HOST_GID` in `.env` must
+  match the owner of `db/` and `log/` (they default to 1000). With `start-printer.sh`, the files
+  must be owned by user ID 1000 (appuser)
 - **No PDFs**: Check `config/printer.yml` sends your `RAILS_ENV` to `address: "boca_printer"`,
   then rerun `./start-printer.sh` and confirm `boca_printer` is running (`docker compose ps`)
