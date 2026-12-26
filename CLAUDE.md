@@ -43,6 +43,15 @@ bundle exec bin/delayed_job start
   raw-FGL testing are in the `virtual-boca-printer` skill (`.claude/skills/virtual-boca-printer/SKILL.md`).
 - Never commit the font files.
 
+## Branches and Releases
+
+- PRs target the newest `release/YYYY-MM<letter>` branch, not `master`; the letter is the week of
+  the month. Find it with
+  `git for-each-ref --format='%(refname:short)' --sort=refname 'refs/remotes/origin/release' | tail -1`.
+- `master` moves only on a release merge (merge commit, then tag `YYYY-MM<letter>`) or a hotfix.
+  After a hotfix, merge `master` into the open release branch.
+- Naming, hotfix and release steps: `doc/releases.md`.
+
 ## Architecture Overview
 
 **Core Function:**

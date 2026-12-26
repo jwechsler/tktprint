@@ -63,6 +63,29 @@ Set `TKTPRINT_HOSTS` to the comma-separated hostnames and IPs the server answers
 `Host`. Leave it unset to accept every host. Under Docker, put it in `.env`; the
 compose files pass it to the web container and `start-printer.sh` keeps it across runs.
 
+### HTTPS
+
+The web server speaks plain HTTP, and every request carries the Basic Auth password, so
+put HTTPS in front of it before stagemgr reaches it over any network you do not control.
+With [Tailscale](https://tailscale.com) on this machine and on the stagemgr server, no
+router configuration is needed:
+
+1. In the Tailscale admin console, turn on MagicDNS and HTTPS certificates. Machine names
+   appear in public certificate logs.
+2. On this machine, have `tailscale serve` proxy HTTPS to port 3000 and keep doing so
+   across reboots (`tailscale serve --help` gives the syntax for your version). The server
+   is then `https://<machine>.<tailnet>.ts.net`.
+3. Add that name to `TKTPRINT_HOSTS` in `.env`.
+4. Set `TKTPRINT_BIND=127.0.0.1` in `.env`, so port 3000 is published only to this
+   machine and the proxy is the only way in. Unset, the port answers on every interface.
+5. Restart with `./start-printer.sh` (or `docker compose up -d`; a plain restart keeps the
+   old environment).
+6. From the stagemgr server, `curl -i https://<machine>.<tailnet>.ts.net/orders.json`
+   should answer 401 with a valid certificate. Point stagemgr's `config/ticket_print.yml`
+   at the `https://` URL.
+7. If the password was ever sent over plain HTTP, change it in `config/authorization.yml`
+   and in stagemgr's service URL, then close any router port forward to this machine.
+
 ### Contact lines on tickets
 
 `contact_lines` in `config/printer.yml` holds up to three short lines (street address,
@@ -103,10 +126,10 @@ fonts).
 Every endpoint except `/up` requires HTTP Basic Auth with the credentials in
 `config/authorization.yml` and uses the `.json` format.
 
-**The server speaks plain HTTP** on port 3000 of every network interface (`0.0.0.0`), and
-`force_ssl` is off, so the password and patron names cross the network unencrypted. It is
-meant for a trusted box office LAN. Don't expose port 3000 to the internet or a public Wi-Fi
-network; put an HTTPS proxy or a VPN in front of it instead.
+**The server speaks plain HTTP** on port 3000 of every network interface (`0.0.0.0`) unless
+`TKTPRINT_BIND` is set, and `force_ssl` is off, so the password and patron names cross the
+network unencrypted. It is meant for a trusted box office LAN. Don't expose port 3000 to the
+internet or a public Wi-Fi network; put HTTPS in front of it first (see [HTTPS](#https)).
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -154,6 +177,11 @@ Or in Docker, with no local Ruby: `./bin/docker-startup test [rspec arguments]`.
 throwaway database.
 
 Specs force the printer address to `localhost`, so nothing is ever sent to a printer.
+
+## Releases
+
+Pull requests target the newest `release/YYYY-MM<letter>` branch, not `master`. See
+[doc/releases.md](doc/releases.md).
 
 ## License
 
