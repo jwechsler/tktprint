@@ -134,7 +134,9 @@ class Printer
     unless @address.blank?
       TCPSocket.open(@address, @port) do |socket|
         @socket = socket
-           order.tickets.each { |ticket| self.print_ticket(ticket) }
+        # One printer prints a whole batch: drop anything left by an order that failed
+        @buffer = ''.b
+        order.tickets.each { |ticket| self.print_ticket(ticket) }
         self.print_receipt (order)
         self.flush(socket)
         sleep(1.75)
