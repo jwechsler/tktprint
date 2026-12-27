@@ -16,7 +16,10 @@ services:
       - bundle_cache:/usr/local/bundle
       - db_ready:/tmp
     ports:
-      - "3000:3000"
+      # TKTPRINT_BIND (in .env) is the host address the port is published on.
+      # 127.0.0.1 leaves an HTTPS proxy on this machine (tailscale serve) as the
+      # only way in; the default answers on every interface.
+      - "${TKTPRINT_BIND:-0.0.0.0}:3000:3000"
     environment:
       - RAILS_ENV=${RAILS_ENV:-development}
       # Local time for logs and tracking codes. Don't mount /etc/localtime: the image's
@@ -34,7 +37,6 @@ services:
         required: false
     networks:
       - tktprint_network
-      - site_default
     stdin_open: true
     tty: true
 
@@ -69,7 +71,6 @@ services:
         required: false
     networks:
       - tktprint_network
-      - site_default
 
   # Database setup (runs once)
   db_setup:
@@ -97,6 +98,28 @@ services:
       - TZ=${TZ:-America/Chicago}
       - DATABASE_URL=sqlite3:db/${RAILS_ENV:-development}.sqlite3
       - SECRET_KEY_BASE=${SECRET_KEY_BASE:-}
+    networks:
+      - tktprint_network
+
+  # Runs the specs: ./bin/docker-startup test [rspec arguments]. Its own image has the test
+  # gems, and its database is a throwaway inside the container, so the development
+  # database is never touched.
+  test:
+    profiles:
+      - test
+    build:
+      context: .
+      args:
+        BUNDLE_WITHOUT: development
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    command: ["bundle", "exec", "rspec"]
+    volumes:
+      - .:/app:cached
+    environment:
+      - RAILS_ENV=test
+      - TZ=${TZ:-America/Chicago}
+      - DATABASE_URL=sqlite3:/tmp/test.sqlite3
+      - HOME=/tmp
     networks:
       - tktprint_network
 
@@ -139,5 +162,3 @@ volumes:
 networks:
   tktprint_network:
     driver: bridge
-  site_default:
-    external: true

@@ -21,6 +21,10 @@ tmp/*
 db/*.sqlite3
 db/*.sqlite3-journal
 
+# Environment files hold SECRET_KEY_BASE; never copy them into an image
+.env
+.env.*
+
 # Config files (will be created by init script)
 config/authorization.yml
 config/printer.yml

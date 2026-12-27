@@ -2,6 +2,7 @@
 # Docker helper for TKTPrint (the printer comes from config/printer.yml)
 
 set -e
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Colors for output
 RED='\033[0;31m'
@@ -20,7 +21,7 @@ function print_usage() {
     echo "  logs     - Show logs (optionally specify service: web, worker, boca_printer)"
     echo "  shell    - Open a shell in the web container"
     echo "  console  - Open Rails console"
-    echo "  test     - Run tests"
+    echo "  test     - Run the specs (optionally pass rspec arguments)"
     echo "  init     - Initialize configuration files"
     echo "  status   - Show container status"
     echo "  clean    - Clean up containers and volumes"
@@ -29,27 +30,19 @@ function print_usage() {
 case "$1" in
     build)
         echo -e "${YELLOW}Building Docker images...${NC}"
-        docker-compose build
+        docker compose build
         echo -e "${GREEN}✓ Build complete${NC}"
         ;;
     
     up)
-        echo -e "${YELLOW}Initializing configuration...${NC}"
-        ./docker/init.sh
-        echo -e "${YELLOW}Starting services...${NC}"
-        docker-compose up -d
-        echo -e "${GREEN}✓ Services started${NC}"
-        echo ""
-        echo "Services available at:"
-        echo "  - Rails app: http://localhost:3000"
-        echo "  - Printer: from config/printer.yml; use ./start-printer.sh to also start the virtual Boca"
-        echo ""
-        echo "View logs with: $0 logs"
+        # Creates missing config files, joins stagemgr's network when there is one, and
+        # starts the virtual Boca when config/printer.yml prints to it
+        ./start-printer.sh
         ;;
     
     down)
         echo -e "${YELLOW}Stopping services...${NC}"
-        docker-compose down
+        docker compose down
         echo -e "${GREEN}✓ Services stopped${NC}"
         ;;
     
@@ -60,25 +53,27 @@ case "$1" in
     
     logs)
         if [ -z "$2" ]; then
-            docker-compose logs -f --tail=100
+            docker compose logs -f --tail=100
         else
-            docker-compose logs -f --tail=100 "$2"
+            docker compose logs -f --tail=100 "$2"
         fi
         ;;
     
     shell)
         echo -e "${YELLOW}Opening shell in web container...${NC}"
-        docker-compose exec web bash
+        docker compose exec web bash
         ;;
     
     console)
         echo -e "${YELLOW}Opening Rails console...${NC}"
-        docker-compose exec web bundle exec rails console
+        docker compose exec web bundle exec rails console
         ;;
     
     test)
         echo -e "${YELLOW}Running tests...${NC}"
-        docker-compose exec web bundle exec rails test
+        shift
+        HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose run --rm --build test \
+            bash -c 'bundle exec rails db:schema:load && exec bundle exec rspec "$@"' rspec "$@"
         ;;
     
     init)
@@ -89,14 +84,14 @@ case "$1" in
     
     status)
         echo -e "${YELLOW}Container status:${NC}"
-        docker-compose ps
+        docker compose ps
         ;;
     
     clean)
         echo -e "${RED}This will remove all containers and volumes. Are you sure? (y/N)${NC}"
         read -r response
         if [[ "$response" =~ ^([yY][eE][sS]|[yY])$ ]]; then
-            docker-compose down -v
+            docker compose down -v
             echo -e "${GREEN}✓ Cleanup complete${NC}"
         else
             echo "Cleanup cancelled"

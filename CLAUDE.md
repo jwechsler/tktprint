@@ -24,6 +24,7 @@ bundle exec bin/delayed_job start
 - Status check: `ps aux | grep delayed_job`
 
 **Testing:**
+- `bundle exec rspec`, or `./bin/docker-startup test [rspec arguments]` in Docker.
 - Specs set `$PRINTER` to `localhost` (see `spec/rails_helper.rb`), so nothing is sent to a printer.
 
 **Printer per machine (`config/printer.yml`):**
@@ -41,6 +42,15 @@ bundle exec bin/delayed_job start
 - `boca_printer` (built from fgl-pdf) renders tickets to `tmp/printed_tickets/` as PDFs. Knobs, font setup and
   raw-FGL testing are in the `virtual-boca-printer` skill (`.claude/skills/virtual-boca-printer/SKILL.md`).
 - Never commit the font files.
+
+## Branches and Releases
+
+- PRs target the newest `release/YYYY-MM<letter>` branch, not `master`; the letter is the week of
+  the month. Find it with
+  `git for-each-ref --format='%(refname:short)' --sort=refname 'refs/remotes/origin/release' | tail -1`.
+- `master` moves only on a release merge (merge commit, then tag `YYYY-MM<letter>`) or a hotfix.
+  After a hotfix, merge `master` into the open release branch.
+- Naming, hotfix and release steps: `doc/releases.md`.
 
 ## Architecture Overview
 
@@ -63,8 +73,7 @@ TKTPrint is a Rails 6.1 API-only application that receives JSON order data and p
      `address: "localhost"` skips printing; `"boca_printer"` prints PDFs.
 
 3. **Authentication System:**
-   - HTTP Basic Auth required for all endpoints
-   - Token endpoint: `GET /token` returns auth token
+   - HTTP Basic Auth required for all endpoints except `GET /up` (the Docker health check)
    - Credentials stored in `config/authorization.yml`
 
 **Required Configuration Files:**
@@ -103,5 +112,7 @@ TKTPrint is a Rails 6.1 API-only application that receives JSON order data and p
 **Key Implementation Details:**
 - All text inputs sanitized (HTML tags stripped) via `strip_tags` concern
 - Duplicate printing prevented via status tracking and job deduplication
-- Printer initialization script at `script/initialize_printer` uploads logo
+- `config/initializers/printer_logo_loader.rb` uploads the logo at boot
+- House facts printed on tickets (address, website, phone) are `contact_lines` in
+  `config/printer.yml`; never hardcode a theater's details in `app/`
 - SQLite3 database with schema at `db/schema.rb`

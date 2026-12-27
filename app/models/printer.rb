@@ -134,7 +134,9 @@ class Printer
     unless @address.blank?
       TCPSocket.open(@address, @port) do |socket|
         @socket = socket
-           order.tickets.each { |ticket| self.print_ticket(ticket) }
+        # One printer prints a whole batch: drop anything left by an order that failed
+        @buffer = ''.b
+        order.tickets.each { |ticket| self.print_ticket(ticket) }
         self.print_receipt (order)
         self.flush(socket)
         sleep(1.75)
@@ -245,9 +247,10 @@ class Printer
 
     fgl << Fgl::font_size(Fgl::VERDANA_BOLD, 8)
     order.payments.each do |p|
-      # Build payment description from payment_type and transaction_id
-      payment_desc = "#{p.payment_type}::#{p.transaction_id}"
-      lines = payment_desc.split('::')
+      # The payment's type beside the amount, then its details below. Payments sent as a
+      # plain name used to be stored as type "Unknown" with the name as the details.
+      type = p.payment_type unless p.payment_type == 'Unknown'
+      lines = [type, *p.transaction_id.to_s.split('::')].reject(&:blank?).presence || ['']
       int_y = y
       lines.each { |line|
         # Truncate each line to 30 characters
@@ -272,6 +275,19 @@ class Printer
   # Dots kept clear between a credit line and each side of the title box
   CREDIT_SIDE_MARGIN = 20
 
+  # Rows for the theater's contact lines, printed small under the logo
+  CONTACT_LINE_ROWS = [390, 414, 442].freeze
+
+  # The theater's address, website and phone from contact_lines in config/printer.yml,
+  # or nothing when it isn't set. Lines past the third have no room and are dropped.
+  def contact_lines_fgl(column)
+    lines = Array($PRINTER[0]['contact_lines']).first(CONTACT_LINE_ROWS.size)
+    return '' if lines.empty?
+
+    Fgl::font_size(Fgl::VERDANA, 6) +
+      lines.zip(CONTACT_LINE_ROWS).map { |line, row| Fgl::at(row, column) + line.to_s }.join
+  end
+
   def print_ticket(ticket)
     # setup venue
     venue = ticket.order.venue
@@ -280,7 +296,7 @@ class Printer
     fgl = Fgl::horizontal_rule(10, 5) + Fgl::at(550, 20) + Fgl::rotate_left + Fgl::font_size(Fgl::VERDANA_BOLD, 16) + Fgl::centered_text(venue, 530) + Fgl::horizontal_rule(120, 5)
     # Put the show date at the top
 
-    date_str = ticket.order.performance_date.strftime('%A %B %e, %G') + ' ' + ticket.order.performance_time.strftime('%l:%M %p').strip
+    date_str = ticket.order.performance_date.strftime('%A %B %e, %Y') + ' ' + ticket.order.performance_time.strftime('%l:%M %p').strip
     #date_str = "1234567890123456789012345678901234567890"
     date_str = date_str[0..36] if date_str.length > 37
     margin = (37-date_str.length) / 2.0
@@ -351,14 +367,12 @@ class Printer
     seat_text = ticket.seat.blank? ? "GENERAL ADMISSION - ADMIT ONE" : "RESERVED SEATING: #{ticket.seat}"
     fgl << Fgl::at(500, 140) + Fgl::font_size(Fgl::VERDANA_BOLD_ITALIC, 9) + Fgl::centered_text(seat_text, box_width)
     fgl << Fgl::at(555, 220) + Fgl::font_size(Fgl::FONT1) + Fgl::scale(2, 2) + "All sales final. No refunds or exchanges" + Fgl::scale(1, 1)
-    fgl << Fgl::at(390, 190+box_width) + Fgl::font_size(Fgl::VERDANA, 6) << "1229 W Belmont"
-    fgl << Fgl::at(414, 190+box_width) + "www.theaterwit.org"
-    fgl << Fgl::at(442, 190+box_width) + "773-975-8150"
+    fgl << contact_lines_fgl(190 + box_width)
     fgl << Fgl::print_stored_image(90, 185 + box_width, 1)
     # print tracking code
 
     # The tracking lines are in resident OCR fonts, so their customer text is ASCII
-    ticket_track = Fgl::resident_text(ticket.order.patron_code) + DateTime.now.strftime('%g%m%d %H%M%S ') + ('%08d' % ticket.order.id.to_s) + Fgl::ticket_count
+    ticket_track = Fgl::resident_text(ticket.order.patron_code) + DateTime.now.strftime('%y%m%d %H%M%S ') + ('%08d' % ticket.order.id.to_s) + Fgl::ticket_count
     fgl << Fgl::at(520, 980) + Fgl::font_size(Fgl::OCRB) + Fgl::resident_text("#{ticket.order.performance_code} #{ticket.ticket_class}")
     fgl << Fgl::at(555, 980) + Fgl::font_size(Fgl::OCRA) + ticket.order.remote_id.to_s + ':' + ticket_track
 

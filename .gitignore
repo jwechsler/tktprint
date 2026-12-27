@@ -6,7 +6,8 @@ db/*.sqlite3-journal
 config/authorization.yml
 config/printer.yml
 log/*.log
-tmp/
+tmp/*
+!tmp/.keep
 .env
 
 # macOS Finder metadata, at any depth

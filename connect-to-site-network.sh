@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Script to automatically connect tktprint containers to the site network
-# Run this after starting tktprint containers if they weren't started with the updated docker-compose.yml
+# Connects running tktprint containers to stagemgr's Docker network. start-printer.sh does
+# this itself when stagemgr's network exists; run this when stagemgr was started afterwards.
 
 echo "Connecting tktprint containers to site_default network..."
 

@@ -123,6 +123,34 @@ RSpec.describe Printer do
     end
   end
 
+  describe 'ticket year' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    def ticket_fgl(date)
+      order = FactoryBot.build(:order, id: 7, performance_date: Date.parse(date), patron_code: 'P1')
+      printer.print_ticket(Ticket.new(order: order, seat: 'A1', ticket_class: 'GA'))
+      printer.instance_variable_get(:@buffer)
+    end
+
+    # The first and last days of a year can belong to a week of the neighboring year
+    {
+      '2027-01-01' => 'Friday January  1, 2027',
+      '2027-01-03' => 'Sunday January  3, 2027',
+      '2027-01-04' => 'Monday January  4, 2027',
+      '2024-12-31' => 'Tuesday December 31, 2024'
+    }.each do |date, printed|
+      it "prints #{date} as #{printed.squeeze(' ').inspect}" do
+        expect(ticket_fgl(date)).to include(printed)
+      end
+    end
+
+    it 'stamps the tracking line with the calendar year of the print date' do
+      travel_to(Time.utc(2027, 1, 2, 18)) do
+        expect(ticket_fgl('2027-01-02')).to include('P1270102 ')
+      end
+    end
+  end
+
   describe 'ticket credits' do
     def ticket_fgl(order)
       order.id = 7
@@ -151,6 +179,28 @@ RSpec.describe Printer do
       fgl = ticket_fgl(FactoryBot.build(:order, theater: 'Theater Wit'))
       expect(fgl).to include('<RTF5,8><CTR800>~Theater Wit~')
       expect(fgl).not_to include('presents')
+    end
+  end
+
+  describe 'contact lines' do
+    def ticket_fgl
+      printer.print_ticket(Ticket.new(order: FactoryBot.build(:order).tap { |o| o.id = 7 }, seat: 'A1', ticket_class: 'GA'))
+      printer.instance_variable_get(:@buffer)
+    end
+
+    it 'prints the lines from printer.yml under the logo' do
+      $PRINTER[0]['contact_lines'] = ['123 Example St', 'www.example.org', '555-0100']
+      expect(ticket_fgl).to include('<RTF3,6><RC390,990>123 Example St<RC414,990>www.example.org<RC442,990>555-0100')
+    end
+
+    it 'drops lines past the third' do
+      $PRINTER[0]['contact_lines'] = %w[one two three four]
+      expect(ticket_fgl).to include('three')
+      expect(ticket_fgl).not_to include('four')
+    end
+
+    it 'prints nothing there when none are set' do
+      expect(ticket_fgl).not_to match(/<RC\d+,990>/)
     end
   end
 

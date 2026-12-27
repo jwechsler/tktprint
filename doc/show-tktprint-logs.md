@@ -84,7 +84,7 @@ tktprint-batch/show-tktprint-logs.sh
 
 The script:
 - Locates the site root directory relative to its own location
-- Uses `docker-compose logs` command with the `tktprint` service name
+- Uses `docker compose logs` command with the `tktprint` service name
 - Passes through tail count and follow flags to docker-compose
 - Provides user-friendly error messages for common issues
 
@@ -100,4 +100,4 @@ The script:
 
 **No output or "service not found" errors**
 - Confirm the tktprint service is defined in docker-compose.yml
-- Check if the tktprint container is running: `docker-compose ps`
+- Check if the tktprint container is running: `docker compose ps`

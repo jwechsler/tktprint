@@ -4,7 +4,7 @@ TKTPrint is a Rails API application that accepts JSON requests and manages ticke
 
 ## System Requirements
 
-- Ruby 3.2.2
+- Ruby 3.2.11
 - SQLite3
 - Bundler
 
@@ -97,8 +97,8 @@ A Docker-based development environment is available that replicates the producti
 # Open a shell in the web container
 ./bin/docker-startup shell
 
-# Run tests
-./bin/docker-startup test
+# Run the specs (rspec arguments are optional)
+./bin/docker-startup test spec/models/printer_spec.rb
 
 # Stop all services
 ./bin/docker-startup down
