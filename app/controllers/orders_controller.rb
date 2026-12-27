@@ -38,26 +38,8 @@ class OrdersController < ApplicationController
         end
       end
 
-      # Handle payments - map description to transaction_id and parse payment_type  
       if params[:payments_attributes]
-        params[:payments_attributes].each do |payment_attrs|
-          description = payment_attrs[:description] || ""
-          
-          # Parse payment description to extract payment type and transaction ID
-          # Format: "PaymentType::TransactionID" or just description if no ::
-          if description.include?("::")
-            payment_type, transaction_id = description.split("::", 2)
-          else
-            payment_type = "Unknown"
-            transaction_id = description
-          end
-          
-          @order.payments.create!(
-            amount: payment_attrs[:amount],
-            payment_type: payment_type.strip,
-            transaction_id: transaction_id.strip
-          )
-        end
+        params[:payments_attributes].each { |payment_attrs| @order.payments.create!(payment_attributes(payment_attrs)) }
       end
 
       # Handle tickets - these already have the correct fields
@@ -157,20 +139,7 @@ class OrdersController < ApplicationController
     # Replace payments if provided
     if params[:payments_attributes].present?
       @order.payments.destroy_all
-      params[:payments_attributes].each do |payment_attrs|
-        description = payment_attrs[:description] || ""
-        if description.include?("::")
-          payment_type, transaction_id = description.split("::", 2)
-        else
-          payment_type = "Unknown"
-          transaction_id = description
-        end
-        @order.payments.build(
-          amount: payment_attrs[:amount],
-          payment_type: payment_type.strip,
-          transaction_id: transaction_id.strip
-        )
-      end
+      params[:payments_attributes].each { |payment_attrs| @order.payments.build(payment_attributes(payment_attrs)) }
     end
 
     if @order.save
@@ -193,6 +162,12 @@ class OrdersController < ApplicationController
     params.permit(:last_name, :first_name, :performance_code, :venue, :theater,
       :title, :credit_1, :credit_2, :patron_code, :performance_date, :performance_time,
       :amount, :remote_id, :status, :reprints, :batch_id, :batch_sequence, :print_status, flags: [])
+  end
+
+  # stagemgr describes a payment as "type::details" (a card) or by its name alone ("Cash")
+  def payment_attributes(payment_attrs)
+    payment_type, transaction_id = payment_attrs[:description].to_s.split('::', 2).map(&:strip)
+    { amount: payment_attrs[:amount], payment_type: payment_type, transaction_id: transaction_id }
   end
 
   # Recursively decode HTML entities in the object

@@ -143,6 +143,19 @@ RSpec.describe Printer, 'output' do
       expect(row.call('AUTH 998877')).to eq(row.call('Visa ****4242') - 50)
     end
 
+    it 'drops the "Unknown" type stored with payments received before plain names were kept as sent' do
+      order.payments.create!(payment_type: 'Unknown', transaction_id: 'Membership #1234', amount: 0)
+      expect(printer.receipt_fgl(order.reload)).to match(/<RC10,(\d+)>Membership #1234 *<RC380,\1>/)
+      expect(receipt_text).not_to include(/Unknown/)
+    end
+
+    it 'keeps payments apart when one has no name' do
+      order.payments.create!(payment_type: '', transaction_id: nil, amount: 1)
+      order.payments.create!(payment_type: 'Cash', transaction_id: nil, amount: 2)
+      rows = printer.receipt_fgl(order.reload).scan(/<RC380,(\d+)>/).flatten.map(&:to_i)
+      expect(rows.first - rows.last).to eq(50)
+    end
+
     it 'shortens a long payment line to 30 characters' do
       order.payments.create!(payment_type: 'A' * 40, transaction_id: 'X', amount: 1)
       expect(receipt_text).to include('A' * 30)

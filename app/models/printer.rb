@@ -247,9 +247,10 @@ class Printer
 
     fgl << Fgl::font_size(Fgl::VERDANA_BOLD, 8)
     order.payments.each do |p|
-      # Build payment description from payment_type and transaction_id
-      payment_desc = "#{p.payment_type}::#{p.transaction_id}"
-      lines = payment_desc.split('::')
+      # The payment's type beside the amount, then its details below. Payments sent as a
+      # plain name used to be stored as type "Unknown" with the name as the details.
+      type = p.payment_type unless p.payment_type == 'Unknown'
+      lines = [type, *p.transaction_id.to_s.split('::')].reject(&:blank?).presence || ['']
       int_y = y
       lines.each { |line|
         # Truncate each line to 30 characters

@@ -197,6 +197,31 @@ RSpec.describe 'Printing for stagemgr', type: :request do
     end
   end
 
+  describe 'a payment sent as a plain name' do
+    let(:cash) { [{ description: 'Cash', amount: 60 }] }
+
+    it 'prints the name beside the amount, and nothing else' do
+      open_batch('BULK_1')
+      send_order(payments_attributes: cash)
+      close_batch('BULK_1')
+
+      receipt = boca.next_job
+      expect(receipt).to match(/<RC10,(\d+)>Cash *<RC380,\1><RTF4,8>\$ 60\.00/)
+      expect(printed_text(receipt)).not_to include(/Unknown/)
+    end
+
+    it 'prints the same on a reprint' do
+      id = send_order(batch_id: nil)['id']
+      open_batch('REPRINT_1')
+      api(:put, "orders/#{id}/reprint", payload.merge(batch_id: 'REPRINT_1', payments_attributes: cash))
+      close_batch('REPRINT_1')
+
+      text = printed_text(boca.next_job)
+      expect(text[text.index('Cash') + 1]).to eq('$ 60.00')
+      expect(text).not_to include(/Unknown/)
+    end
+  end
+
   describe 'reprinting' do
     let!(:order_id) { send_order(batch_id: nil)['id'] }
 
