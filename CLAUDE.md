@@ -33,7 +33,7 @@ bundle exec bin/delayed_job start
   `RAILS_ENV` section, else `production`; a flat file (`ticket_printer_1:` at top level) still
   works for every environment.
 - Development machine: `development` → `"boca_printer"` (PDFs). Box office machine: every section
-  → the real Boca (`192.168.0.209`), so it prints real tickets whatever `RAILS_ENV` it runs.
+  → the real Boca (`192.168.0.202`), so it prints real tickets whatever `RAILS_ENV` it runs.
   To test-print on the real Boca from a development machine, point `development` at its IP.
 - `./start-printer.sh` starts web and worker, plus the virtual Boca when the current
   `RAILS_ENV`'s address is `"boca_printer"`. There are no modes or `printer.yml.*` copies.
