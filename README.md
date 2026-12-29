@@ -178,6 +178,11 @@ throwaway database.
 
 Specs force the printer address to `localhost`, so nothing is ever sent to a printer.
 
+Claude Code cloud sessions opened on this repository alone set themselves up with
+`.claude/hooks/session-start.sh` (Ruby, gems, config from the examples, test database). In a
+session with several repositories the hook doesn't run by itself; run it by hand, then use
+`rbenv exec bundle exec rspec`. It does nothing on your own machine.
+
 ## Releases
 
 Pull requests target the newest `release/YYYY-MM<letter>` branch, not `master`. See
